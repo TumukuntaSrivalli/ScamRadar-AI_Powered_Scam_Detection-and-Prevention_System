@@ -20,7 +20,7 @@
 
 ## 📌 Executive Summary
 
-**ScamRadar** is an advanced, multimodal cybersecurity defense system engineered to detect, expose, and neutralize emerging social engineering fraud before financial loss occurs. Powered by **Google Gemini 2.5 Flash Vision** and **Speech-to-Text Neural Transcription**, ScamRadar intercepts the most pervasive modern cyber threats—including **WhatsApp Digital Arrest extortion**, **counterfeit UPI payment QR codes**, **Telegram part-time task Ponzi schemes**, and **generative AI voice cloning emergency scams**.
+**ScamRadar** is a multimodal cybersecurity prototype designed to help identify common social engineering patterns. Using **multimodal vision** and **speech transcription**, ScamRadar reviews uploaded screenshots and call recordings for signs of **WhatsApp Digital Arrest extortion**, **suspicious UPI payment QR codes**, **Telegram part-time task scams**, and **emergency impersonation calls**.
 
 ---
 
@@ -29,12 +29,12 @@
 | Capability | Engine | Description |
 | :--- | :--- | :--- |
 | **Vision OCR Threat Scanner** | Gemini 2.5 Vision | Inspects WhatsApp conversations, spoofed bank SMS alerts, and malicious payment QR codes for psychological extortion signatures. |
-| **Audio Deepfake & Vishing Engine** | Neural Speech Analysis | Transcribes recorded emergency calls, flags panic triggers, and detects synthetic voice cloning vectors. |
+| **Audio Call Transcript Analyzer** | Speech Transcription | Transcribes uploaded call recordings and analyzes spoken content for urgency, impersonation, and extortion cues. |
 | **3D Interactive Cyber Radar** | HTML5 3D Matrix | Real-time interactive holographic canvas with mobile touch-gesture tilt physics simulating global cyber threat coordinates. |
 | **Evidence Upload Modal** | SHA-256 Memory Staging | Instant popup confirmation with verified vector integrity status and immediate scan execution triggers. |
 | **Role-Based Access Control** | Dual-Role Architecture | Dedicated sign-in pathways for **Enterprise Threat Analysts (User)** and **Security Operations Center Analysts (Admin)**. |
 | **SOC Operations Console** | Telemetry & Case Management | Comprehensive administrative dashboard for tracking system-wide incidents, moderation tables, and risk metrics. |
-| **Interactive Threat Simulation Lab** | Scenario Engine | Testable simulations of Digital Arrests, UPI traps, and AI Voice clones with threat score breakdowns. |
+| **Interactive Threat Simulation Lab** | Scenario Engine | Educational examples of Digital Arrests, UPI traps, and emergency impersonation calls. |
 
 ---
 
@@ -63,12 +63,18 @@
 
 ---
 
-## 🔑 Access Roles & Demo Accounts
+## 🔑 Environment Configuration & Authentication
 
-| Role | Email | Password | Scope & Privileges |
-| :--- | :--- | :--- | :--- |
-| **Regular User** | `user@enterprise.com` | `user123` | Upload evidence, execute multimodal AI scans, view personal scan reports, access AI assistant |
-| **System Admin** | `admin@scamradar.com` | `admin123` | Full SOC telemetry console, global case inspection, evidence logs, system moderation |
+Authentication and role checks are enforced server-side. Configure these environment variables in `backend/.env` before starting the backend:
+
+- `JWT_SECRET` — Strong random secret used to sign JWT access tokens (required).
+- `OPENROUTER_API_KEY` — API key for image/audio/chat AI analysis. If unavailable, analysis endpoints return `503 Analysis unavailable`.
+- `ADMIN_EMAIL` — Email address for the pre-provisioned administrator account (stored on the server only).
+- `ADMIN_PASSWORD` — Strong password for the administrator account (stored hashed with PBKDF2-HMAC-SHA256).
+- `CORS_ORIGINS` — Comma-separated list of allowed frontend origins (no wildcard `*`).
+- `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` — Optional MySQL connection settings (falls back to local SQLite).
+
+Self-registration always creates standard `user` accounts and cannot assign the `admin` role.
 
 ---
 
