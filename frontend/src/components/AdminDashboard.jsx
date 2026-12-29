@@ -12,11 +12,8 @@ export default function AdminDashboard({ currentUser, reportsList, onDeleteRepor
         </div>
         <h2 className="text-3xl font-black text-white mb-2">Access Denied – Admin Only</h2>
         <p className="text-gray-400 text-sm max-w-md mx-auto mb-6">
-          You do not have administrative permissions to view global threat telemetry and report logs. Please log in with an administrator account.
+          You do not have administrative permissions to view global threat telemetry and report logs. Please log in with an authorized administrator account.
         </p>
-        <div className="p-3 bg-gray-900/60 rounded-lg border border-gray-800 text-xs text-gray-400 max-w-sm mx-auto">
-          Admin Login: <code className="text-accent">admin@scamradar.com</code> / <code className="text-accent">admin123</code>
-        </div>
       </div>
     );
   }
