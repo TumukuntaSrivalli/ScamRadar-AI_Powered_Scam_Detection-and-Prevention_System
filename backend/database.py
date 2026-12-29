@@ -1,6 +1,9 @@
 import os
 import sqlite3
 import json
+import hashlib
+import hmac
+import secrets
 from datetime import datetime
 
 # Try MySQL import
@@ -12,8 +15,36 @@ except ImportError:
 
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_USER = os.getenv("DB_USER", "root")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "Srivalli@2007")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "scamradar")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+
+PBKDF2_ITERATIONS = 100_000
+
+def hash_password(password: str) -> str:
+    """Hash a password using PBKDF2-HMAC-SHA256 with a random salt."""
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS)
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${dk.hex()}"
+
+def verify_password(plain_password: str, stored_password: str) -> bool:
+    """Verify a plaintext password against a stored PBKDF2 hash."""
+    if not stored_password or not plain_password:
+        return False
+    if stored_password.startswith("pbkdf2_sha256$"):
+        try:
+            _, iter_str, salt, expected_hex = stored_password.split("$", 3)
+            dk = hashlib.pbkdf2_hmac(
+                "sha256",
+                plain_password.encode("utf-8"),
+                salt.encode("utf-8"),
+                int(iter_str),
+            )
+            return hmac.compare_digest(dk.hex(), expected_hex)
+        except Exception:
+            return False
+    return hmac.compare_digest(plain_password, stored_password)
 
 # Local SQLite fallback path (uses /tmp on serverless environments like Vercel)
 if os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
@@ -111,39 +142,51 @@ def init_db():
 
     conn.close()
 
-    # Ensure master admin exists with admin role and admin123 password
-    db_type, conn = get_db_connection()
-    cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    if db_type == "mysql":
-        cursor.execute("SELECT id FROM users WHERE LOWER(email) = 'admin@scamradar.com'")
-        if cursor.fetchone():
-            cursor.execute("UPDATE users SET password = %s, role = 'admin' WHERE LOWER(email) = 'admin@scamradar.com'", ("admin123",))
+    # Configure master admin strictly from environment variables (never hardcoded email or password)
+    if ADMIN_EMAIL and ADMIN_PASSWORD:
+        hashed_admin_pw = hash_password(ADMIN_PASSWORD)
+        db_type, conn = get_db_connection()
+        cursor = conn.cursor()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if db_type == "mysql":
+            cursor.execute("SELECT id FROM users WHERE LOWER(email) = %s", (ADMIN_EMAIL,))
+            if cursor.fetchone():
+                cursor.execute(
+                    "UPDATE users SET password = %s, role = 'admin' WHERE LOWER(email) = %s",
+                    (hashed_admin_pw, ADMIN_EMAIL),
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO users (name, email, password, role, created_at) VALUES (%s, %s, %s, %s, %s)",
+                    ("System Administrator", ADMIN_EMAIL, hashed_admin_pw, "admin", now_str),
+                )
         else:
-            cursor.execute("INSERT INTO users (name, email, password, role, created_at) VALUES (%s, %s, %s, %s, %s)",
-                           ("System Administrator", "admin@scamradar.com", "admin123", "admin", now_str))
+            cursor.execute("SELECT id FROM users WHERE LOWER(email) = ?", (ADMIN_EMAIL,))
+            if cursor.fetchone():
+                cursor.execute(
+                    "UPDATE users SET password = ?, role = 'admin' WHERE LOWER(email) = ?",
+                    (hashed_admin_pw, ADMIN_EMAIL),
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO users (name, email, password, role, created_at) VALUES (?, ?, ?, ?, ?)",
+                    ("System Administrator", ADMIN_EMAIL, hashed_admin_pw, "admin", now_str),
+                )
+        conn.commit()
+        conn.close()
     else:
-        cursor.execute("SELECT id FROM users WHERE LOWER(email) = 'admin@scamradar.com'")
-        if cursor.fetchone():
-            cursor.execute("UPDATE users SET password = ?, role = 'admin' WHERE LOWER(email) = 'admin@scamradar.com'", ("admin123",))
-        else:
-            cursor.execute("INSERT INTO users (name, email, password, role, created_at) VALUES (?, ?, ?, ?, ?)",
-                           ("System Administrator", "admin@scamradar.com", "admin123", "admin", now_str))
-    conn.commit()
-    conn.close()
-
-    # Seed demo enterprise user if not present
-    register_user("Demo Enterprise User", "user@enterprise.com", "user123", "user")
+        print("[AUTH WARNING] ADMIN_EMAIL / ADMIN_PASSWORD are not set in environment; skipping automatic admin provisioning.")
 
 def register_user(name: str, email: str, password: str, role: str = "user"):
-    """Registers user in database. Strictly restricts admin account creation."""
+    """Registers user in database with a salted PBKDF2 password hash. Strictly restricts admin creation."""
     clean_email = email.strip().lower()
 
     # Prevent registering or overriding admin account
-    if clean_email == "admin@scamradar.com" or role == "admin":
+    if (ADMIN_EMAIL and clean_email == ADMIN_EMAIL) or (role and role.lower() == "admin"):
         return False, "Administrator accounts cannot be registered. Only the pre-configured System Administrator has admin access."
 
     enforced_role = "user"
+    hashed_pw = hash_password(password)
     db_type, conn = get_db_connection()
     cursor = conn.cursor()
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -157,7 +200,7 @@ def register_user(name: str, email: str, password: str, role: str = "user"):
             
             cursor.execute(
                 "INSERT INTO users (name, email, password, role, created_at) VALUES (%s, %s, %s, %s, %s)",
-                (name, clean_email, password, enforced_role, now_str)
+                (name, clean_email, hashed_pw, enforced_role, now_str)
             )
         else:
             cursor.execute("SELECT email FROM users WHERE LOWER(email) = ?", (clean_email,))
@@ -167,7 +210,7 @@ def register_user(name: str, email: str, password: str, role: str = "user"):
 
             cursor.execute(
                 "INSERT INTO users (name, email, password, role, created_at) VALUES (?, ?, ?, ?, ?)",
-                (name, clean_email, password, enforced_role, now_str)
+                (name, clean_email, hashed_pw, enforced_role, now_str)
             )
 
         conn.commit()
@@ -178,7 +221,7 @@ def register_user(name: str, email: str, password: str, role: str = "user"):
         return False, str(e)
 
 def login_user(email: str, password: str):
-    """Authenticates user against database. Strictly limits admin role to admin@scamradar.com."""
+    """Authenticates user against database and upgrades legacy plaintext hashes transparently."""
     db_type, conn = get_db_connection()
     cursor = conn.cursor()
     clean_email = email.strip().lower()
@@ -190,10 +233,9 @@ def login_user(email: str, password: str):
         cursor.execute("SELECT name, email, password, role FROM users WHERE LOWER(email) = ?", (clean_email,))
         user = cursor.fetchone()
 
-    conn.close()
-
     if not user:
-        return False, "User not found", None
+        conn.close()
+        return False, "Invalid email or password", None
 
     if db_type == "mysql" and isinstance(user, tuple):
         u_name, u_email, u_pwd, u_role = user
@@ -202,30 +244,39 @@ def login_user(email: str, password: str):
     else:
         u_name, u_email, u_pwd, u_role = user[0], user[1], user[2], user[3]
 
-    if u_pwd != password.strip():
-        return False, "Invalid password", None
+    if not verify_password(password.strip(), u_pwd):
+        conn.close()
+        return False, "Invalid email or password", None
 
-    # Strictly guarantee only admin@scamradar.com holds the admin role
-    if clean_email == "admin@scamradar.com":
-        u_role = "admin"
-    else:
-        u_role = "user"
+    # Upgrade legacy plaintext password to salted PBKDF2 hash on successful login
+    if not u_pwd.startswith("pbkdf2_sha256$"):
+        new_hash = hash_password(password.strip())
+        if db_type == "mysql":
+            cursor.execute("UPDATE users SET password = %s WHERE LOWER(email) = %s", (new_hash, clean_email))
+        else:
+            cursor.execute("UPDATE users SET password = ? WHERE LOWER(email) = ?", (new_hash, clean_email))
+        conn.commit()
 
-    return True, "Login successful", {"name": u_name, "email": u_email, "role": u_role}
+    conn.close()
+
+    # Strictly enforce admin role only for server-stored admin records (and ADMIN_EMAIL if configured)
+    effective_role = "admin" if (u_role == "admin" and (not ADMIN_EMAIL or clean_email == ADMIN_EMAIL)) else "user"
+
+    return True, "Login successful", {"name": u_name, "email": u_email, "role": effective_role}
 
 def get_all_users():
-    """Returns list of registered users with name, email, password, role from MySQL."""
+    """Returns list of registered users WITHOUT passwords."""
     db_type, conn = get_db_connection()
     cursor = conn.cursor()
     
     if db_type == "mysql":
-        cursor.execute("SELECT id, name, email, password, role, created_at FROM users")
+        cursor.execute("SELECT id, name, email, role, created_at FROM users")
         rows = cursor.fetchall()
-        users = [{"id": r[0], "name": r[1], "email": r[2], "password": r[3], "role": r[4], "created_at": str(r[5])} for r in rows]
+        users = [{"id": r[0], "name": r[1], "email": r[2], "role": r[3], "created_at": str(r[4])} for r in rows]
     else:
-        cursor.execute("SELECT id, name, email, password, role, created_at FROM users")
+        cursor.execute("SELECT id, name, email, role, created_at FROM users")
         rows = cursor.fetchall()
-        users = [{"id": r["id"], "name": r["name"], "email": r["email"], "password": r["password"], "role": r["role"], "created_at": r["created_at"]} for r in rows]
+        users = [{"id": r["id"], "name": r["name"], "email": r["email"], "role": r["role"], "created_at": r["created_at"]} for r in rows]
 
     conn.close()
     return users
