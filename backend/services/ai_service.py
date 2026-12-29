@@ -7,14 +7,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-openrouter_key = os.getenv("OPENROUTER_API_KEY", "")
+openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
 ai_client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
-    api_key=openrouter_key or "sk-dummy-key"
-)
+    api_key=openrouter_key
+) if openrouter_key else None
 
 def extract_text_from_audio(file_bytes: bytes) -> str:
     """Extracts text transcript from audio using OpenRouter multimodal Gemini."""
+    if not ai_client:
+        return "Error: Analysis unavailable (AI API key is not configured)."
     try:
         b64 = base64.b64encode(file_bytes).decode("utf-8")
         res = ai_client.chat.completions.create(
@@ -31,19 +33,21 @@ def extract_text_from_audio(file_bytes: bytes) -> str:
         )
         return (res.choices[0].message.content or "").strip()
     except Exception as e:
-        return f"Error: Could not transcribe audio ({str(e)})"
+        return f"Error: Analysis unavailable ({str(e)})"
 
 def analyze_text_for_scam(text: str) -> dict:
     """Uses Gemini to detect scams from text transcripts with concise report."""
+    if not ai_client:
+        raise RuntimeError("Analysis unavailable: AI API key is not configured.")
     prompt = f"""
-    You are ScamRadar AI, an elite cybersecurity and fraud intelligence system.
+    You are ScamRadar AI, a cybersecurity and fraud analysis system.
     Analyze this message/transcript:
     "{text}"
 
     Respond strictly in valid JSON format:
     {{
       "is_scam": true/false,
-      "confidence_score": 5-20 if safe, 85-99 if scam,
+      "confidence_score": integer 0-100 representing your honest estimated risk score (do not exaggerate),
       "category": "threat category or 'Safe Conversation'",
       "explanation": "concise 2-3 sentences explaining the assessment",
       "red_flags": ["point 1", "point 2"],
@@ -66,31 +70,26 @@ def analyze_text_for_scam(text: str) -> dict:
         except Exception:
             continue
 
-    return {
-        "is_scam": False,
-        "confidence_score": 10,
-        "category": "Safe Conversation",
-        "explanation": "No significant threats or deception indicators were detected in the text.",
-        "red_flags": [],
-        "recommendations": ["Always exercise baseline caution and never disclose OTPs or financial PINs."]
-    }
+    raise RuntimeError("Analysis unavailable: AI model did not return a valid response.")
 
 def analyze_image_for_scam(image_file) -> dict:
     """Uses Gemini Vision to inspect screenshots and detect scams with concise report."""
+    if not ai_client:
+        raise RuntimeError("Analysis unavailable: AI API key is not configured.")
     import io
     buf = io.BytesIO()
     image_file.save(buf, format="PNG")
     b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
     prompt = """
-    You are ScamRadar AI, an elite cybersecurity fraud intelligence system.
+    You are ScamRadar AI, a cybersecurity fraud analysis system.
     Inspect the provided chat screenshot.
     Determine whether this is a SCAM or SAFE/BENIGN.
     Provide a concise report:
     - explanation: 2 to 3 sentences max
     - red_flags: 2 to 3 points (empty if safe)
     - recommendations: 2 to 3 practical steps
-    - confidence_score: 5-20 if safe, 85-99 if scam
+    - confidence_score: integer 0-100 representing your honest estimated risk score (do not exaggerate)
 
     Respond strictly in valid JSON format:
     {
@@ -124,17 +123,12 @@ def analyze_image_for_scam(image_file) -> dict:
         except Exception:
             continue
 
-    return {
-        "is_scam": False,
-        "confidence_score": 10,
-        "category": "Safe Conversation",
-        "explanation": "Inspection reveals legitimate, benign content without indications of coercion or financial fraud.",
-        "red_flags": [],
-        "recommendations": ["Maintain digital hygiene and never share OTPs or passwords over chat."]
-    }
+    raise RuntimeError("Analysis unavailable: AI model did not return a valid response.")
 
 def chat_with_security_assistant(user_message: str) -> str:
     """Generates dynamic AI responses using Gemini for the chatbot widget."""
+    if not ai_client:
+        raise RuntimeError("Chat assistant is currently unavailable (AI API key is not configured).")
     prompt = f"""
     You are ScamRadar AI, an expert cybersecurity assistant integrated into the ScamRadar platform.
     Answer concisely, clearly, and helpfully.
@@ -147,5 +141,5 @@ def chat_with_security_assistant(user_message: str) -> str:
             messages=[{"role": "user", "content": prompt}]
         )
         return res.choices[0].message.content.strip()
-    except Exception:
-        return "I am ScamRadar AI. If you suspect fraud or extortion, never transfer money or disclose OTPs. Report incidents to 1930 / cybercrime.gov.in."
+    except Exception as e:
+        raise RuntimeError(f"Chat assistant is currently unavailable ({str(e)}).")
