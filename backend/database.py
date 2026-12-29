@@ -105,14 +105,26 @@ def init_db():
                 file_name VARCHAR(255) NOT NULL,
                 file_type VARCHAR(50) NOT NULL,
                 is_scam TINYINT(1) NOT NULL,
-                confidence_score INT NOT NULL,
+                confidence_score INT NULL,
                 category VARCHAR(255) NOT NULL,
+                explanation TEXT,
+                red_flags JSON,
                 transcript TEXT,
                 recommendations JSON,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
         conn.commit()
+        for col_sql in (
+            "ALTER TABLE scam_reports MODIFY confidence_score INT NULL",
+            "ALTER TABLE scam_reports ADD COLUMN explanation TEXT",
+            "ALTER TABLE scam_reports ADD COLUMN red_flags JSON",
+        ):
+            try:
+                cursor.execute(col_sql)
+                conn.commit()
+            except Exception:
+                pass
     else:
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS users (
@@ -131,14 +143,53 @@ def init_db():
                 file_name TEXT NOT NULL,
                 file_type TEXT NOT NULL,
                 is_scam INTEGER NOT NULL,
-                confidence_score INTEGER NOT NULL,
+                confidence_score INTEGER,
                 category TEXT NOT NULL,
+                explanation TEXT,
+                red_flags TEXT,
                 transcript TEXT,
                 recommendations TEXT,
                 created_at TEXT
             )
         """)
         conn.commit()
+        for col_sql in (
+            "ALTER TABLE scam_reports ADD COLUMN explanation TEXT",
+            "ALTER TABLE scam_reports ADD COLUMN red_flags TEXT",
+        ):
+            try:
+                cursor.execute(col_sql)
+                conn.commit()
+            except Exception:
+                pass
+        # SQLite cannot ALTER COLUMN to drop NOT NULL; rebuild table if legacy schema enforces it
+        cols = cursor.execute("PRAGMA table_info(scam_reports)").fetchall()
+        score_col = next((c for c in cols if c[1] == "confidence_score"), None)
+        if score_col and score_col[3] == 1:
+            cursor.execute("""
+                CREATE TABLE scam_reports_new (
+                    id TEXT PRIMARY KEY,
+                    user_email TEXT NOT NULL,
+                    file_name TEXT NOT NULL,
+                    file_type TEXT NOT NULL,
+                    is_scam INTEGER NOT NULL,
+                    confidence_score INTEGER,
+                    category TEXT NOT NULL,
+                    explanation TEXT,
+                    red_flags TEXT,
+                    transcript TEXT,
+                    recommendations TEXT,
+                    created_at TEXT
+                )
+            """)
+            cursor.execute("""
+                INSERT INTO scam_reports_new (id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at)
+                SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at
+                FROM scam_reports
+            """)
+            cursor.execute("DROP TABLE scam_reports")
+            cursor.execute("ALTER TABLE scam_reports_new RENAME TO scam_reports")
+            conn.commit()
 
     conn.close()
 
@@ -282,43 +333,54 @@ def get_all_users():
     return users
 
 def save_report(report_dict: dict):
-    """Saves scan report record into MySQL database."""
+    """Saves scan report record into database (including explanation and red_flags)."""
     db_type, conn = get_db_connection()
     cursor = conn.cursor()
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     rec_json = json.dumps(report_dict.get("recommendations", []))
+    flags_json = json.dumps(report_dict.get("red_flags", []))
     is_scam_val = 1 if report_dict.get("is_scam") else 0
+    score_val = report_dict.get("confidence_score")
+    explanation_val = report_dict.get("explanation") or ""
 
     if db_type == "mysql":
         cursor.execute("""
-            INSERT INTO scam_reports (id, user_email, file_name, file_type, is_scam, confidence_score, category, transcript, recommendations, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON DUPLICATE KEY UPDATE confidence_score=VALUES(confidence_score)
+            INSERT INTO scam_reports (id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                confidence_score=VALUES(confidence_score),
+                explanation=VALUES(explanation),
+                red_flags=VALUES(red_flags),
+                recommendations=VALUES(recommendations)
         """, (
             report_dict["id"],
             report_dict["user_email"],
             report_dict["file_name"],
             report_dict["file_type"],
             is_scam_val,
-            report_dict["confidence_score"],
+            score_val,
             report_dict["category"],
+            explanation_val,
+            flags_json,
             report_dict.get("transcript", ""),
             rec_json,
             now_str
         ))
     else:
         cursor.execute("""
-            INSERT OR REPLACE INTO scam_reports (id, user_email, file_name, file_type, is_scam, confidence_score, category, transcript, recommendations, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR REPLACE INTO scam_reports (id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             report_dict["id"],
             report_dict["user_email"],
             report_dict["file_name"],
             report_dict["file_type"],
             is_scam_val,
-            report_dict["confidence_score"],
+            score_val,
             report_dict["category"],
+            explanation_val,
+            flags_json,
             report_dict.get("transcript", ""),
             rec_json,
             now_str
@@ -327,30 +389,43 @@ def save_report(report_dict: dict):
     conn.commit()
     conn.close()
 
+def _parse_json_list(val):
+    if not val:
+        return []
+    if isinstance(val, list):
+        return val
+    try:
+        parsed = json.loads(val)
+        return parsed if isinstance(parsed, list) else []
+    except Exception:
+        return []
+
 def get_reports_by_user(user_email: str):
-    """Fetches reports for specific user from MySQL."""
+    """Fetches reports for specific user from database."""
     db_type, conn = get_db_connection()
     cursor = conn.cursor()
     clean_email = user_email.strip().lower()
 
     if db_type == "mysql":
-        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, transcript, recommendations, created_at FROM scam_reports WHERE LOWER(user_email) = %s ORDER BY created_at DESC", (clean_email,))
+        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at FROM scam_reports WHERE LOWER(user_email) = %s ORDER BY created_at DESC", (clean_email,))
         rows = cursor.fetchall()
         reports = [
             {
                 "id": r[0], "userEmail": r[1], "fileName": r[2], "fileType": r[3],
                 "isScam": bool(r[4]), "confidenceScore": r[5], "category": r[6],
-                "transcript": r[7], "recommendations": json.loads(r[8]) if r[8] else [], "date": str(r[9])
+                "explanation": r[7] or None, "redFlags": _parse_json_list(r[8]),
+                "transcript": r[9] or None, "recommendations": _parse_json_list(r[10]), "date": str(r[11])
             } for r in rows
         ]
     else:
-        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, transcript, recommendations, created_at FROM scam_reports WHERE LOWER(user_email) = ? ORDER BY created_at DESC", (clean_email,))
+        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at FROM scam_reports WHERE LOWER(user_email) = ? ORDER BY created_at DESC", (clean_email,))
         rows = cursor.fetchall()
         reports = [
             {
                 "id": r["id"], "userEmail": r["user_email"], "fileName": r["file_name"], "fileType": r["file_type"],
                 "isScam": bool(r["is_scam"]), "confidenceScore": r["confidence_score"], "category": r["category"],
-                "transcript": r["transcript"], "recommendations": json.loads(r["recommendations"]) if r["recommendations"] else [], "date": r["created_at"]
+                "explanation": r["explanation"] or None, "redFlags": _parse_json_list(r["red_flags"]),
+                "transcript": r["transcript"] or None, "recommendations": _parse_json_list(r["recommendations"]), "date": r["created_at"]
             } for r in rows
         ]
 
@@ -363,26 +438,56 @@ def get_all_reports():
     cursor = conn.cursor()
 
     if db_type == "mysql":
-        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, transcript, recommendations, created_at FROM scam_reports ORDER BY created_at DESC")
+        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at FROM scam_reports ORDER BY created_at DESC")
         rows = cursor.fetchall()
         reports = [
             {
                 "id": r[0], "userEmail": r[1], "fileName": r[2], "fileType": r[3],
                 "isScam": bool(r[4]), "confidenceScore": r[5], "category": r[6],
-                "transcript": r[7], "recommendations": json.loads(r[8]) if r[8] else [], "date": str(r[9])
+                "explanation": r[7] or None, "redFlags": _parse_json_list(r[8]),
+                "transcript": r[9] or None, "recommendations": _parse_json_list(r[10]), "date": str(r[11])
             } for r in rows
         ]
     else:
-        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, transcript, recommendations, created_at FROM scam_reports ORDER BY created_at DESC")
+        cursor.execute("SELECT id, user_email, file_name, file_type, is_scam, confidence_score, category, explanation, red_flags, transcript, recommendations, created_at FROM scam_reports ORDER BY created_at DESC")
         rows = cursor.fetchall()
         reports = [
             {
                 "id": r["id"], "userEmail": r["user_email"], "fileName": r["file_name"], "fileType": r["file_type"],
                 "isScam": bool(r["is_scam"]), "confidenceScore": r["confidence_score"], "category": r["category"],
-                "transcript": r["transcript"], "recommendations": json.loads(r["recommendations"]) if r["recommendations"] else [], "date": r["created_at"]
+                "explanation": r["explanation"] or None, "redFlags": _parse_json_list(r["red_flags"]),
+                "transcript": r["transcript"] or None, "recommendations": _parse_json_list(r["recommendations"]), "date": r["created_at"]
             } for r in rows
         ]
 
     conn.close()
     return reports
+
+def get_report_owner(report_id: str):
+    """Returns owner email for a report ID, or None if not found."""
+    db_type, conn = get_db_connection()
+    cursor = conn.cursor()
+    if db_type == "mysql":
+        cursor.execute("SELECT user_email FROM scam_reports WHERE id = %s", (report_id,))
+        row = cursor.fetchone()
+        owner = row[0] if row else None
+    else:
+        cursor.execute("SELECT user_email FROM scam_reports WHERE id = ?", (report_id,))
+        row = cursor.fetchone()
+        owner = row["user_email"] if row else None
+    conn.close()
+    return owner
+
+def delete_report(report_id: str) -> bool:
+    """Deletes a report by ID from the database."""
+    db_type, conn = get_db_connection()
+    cursor = conn.cursor()
+    if db_type == "mysql":
+        cursor.execute("DELETE FROM scam_reports WHERE id = %s", (report_id,))
+    else:
+        cursor.execute("DELETE FROM scam_reports WHERE id = ?", (report_id,))
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return deleted
 
