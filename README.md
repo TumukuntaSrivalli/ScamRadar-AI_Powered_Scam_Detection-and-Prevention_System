@@ -118,13 +118,9 @@ ScamRadar is fully responsive and optimized for all form factors:
 
 ---
 
----
-
 ## 🚨 Emergency Reporting Helplines
 
 If you or someone you know has been victimized by financial cyber fraud:
 * **National Cyber Crime Reporting Helpline (India)**: Dial **1930**
 * **Official Cyber Crime Portal**: [https://cybercrime.gov.in](https://cybercrime.gov.in)
-
----
 
