@@ -21,6 +21,7 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, initialRole
   const [selectedRole, setSelectedRole] = useState(initialRole || 'user'); // 'user' or 'admin'
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authName, setAuthName] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -29,6 +30,7 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, initialRole
     if (isOpen) {
       setSelectedRole(initialRole === 'admin' ? 'admin' : 'user');
       setIsLoginMode(true);
+      setShowPassword(false);
       setErrorMessage('');
       setSuccessMessage('');
     }
@@ -38,6 +40,7 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, initialRole
 
   const handleModeSwitch = (toLogin) => {
     setIsLoginMode(toLogin);
+    setShowPassword(false);
     if (!toLogin) {
       setSelectedRole('user');
     }
@@ -287,14 +290,25 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, initialRole
 
           <div>
             <label className="block text-xs font-semibold text-gray-300 mb-1">Password</label>
-            <input 
-              type="password" 
-              required 
-              value={authPassword} 
-              onChange={e => setAuthPassword(e.target.value)} 
-              placeholder="••••••••" 
-              className="w-full bg-darkbg border border-gray-700/80 rounded-xl px-4 py-2.5 text-xs text-gray-200 focus:outline-none focus:border-accent transition" 
-            />
+            <div className="relative">
+              <input 
+                type={showPassword ? 'text' : 'password'}
+                required 
+                value={authPassword} 
+                onChange={e => setAuthPassword(e.target.value)} 
+                placeholder="••••••••" 
+                className="w-full bg-darkbg border border-gray-700/80 rounded-xl pl-4 pr-10 py-2.5 text-xs text-gray-200 focus:outline-none focus:border-accent transition" 
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(prev => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-accent transition cursor-pointer p-1"
+              >
+                <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+              </button>
+            </div>
             {!isLoginMode && (
               <p className="text-[11px] text-gray-400 mt-1 flex items-center gap-1">
                 <i className="fa-solid fa-circle-info text-accent text-[10px]"></i>
