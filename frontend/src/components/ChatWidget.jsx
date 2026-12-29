@@ -18,19 +18,6 @@ export default function ChatWidget({ currentUser }) {
 
   if (!currentUser) return null;
 
-  const getFallbackResponse = (msg) => {
-    const text = msg.toLowerCase();
-    if (text.includes("hi") || text.includes("hello")) {
-      return "Hello! I am your ScamRadar AI Security Assistant. How can I help protect you from digital fraud today?";
-    } else if (text.includes("how") && (text.includes("work") || text.includes("application") || text.includes("scamradar"))) {
-      return "ScamRadar lets you upload WhatsApp screenshots or call recordings. Our AI inspects the media against threat databases and provides a safety confidence score with actionable recommendations.";
-    } else if (text.includes("type") || text.includes("scam") || text.includes("example")) {
-      return "Common scams include: 1. Digital Arrest Fraud, 2. Fake UPI QR Transfer Traps, 3. Telegram VIP Task Scams, and 4. AI Voice Cloning Emergency Scams.";
-    } else {
-      return `I received your query: "${msg}". For immediate security guidance, avoid sharing OTPs or wiring money under pressure. Report active fraud at cybercrime.gov.in.`;
-    }
-  };
-
   const handleChatSubmit = async (e) => {
     e.preventDefault();
     const message = chatInput.trim();
@@ -46,17 +33,15 @@ export default function ChatWidget({ currentUser }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: message })
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       
       if (response.ok && data.reply) {
         setChatMessages(prev => [...prev, { text: data.reply, sender: 'ai' }]);
       } else {
-        const fallback = getFallbackResponse(message);
-        setChatMessages(prev => [...prev, { text: fallback, sender: 'ai' }]);
+        setChatMessages(prev => [...prev, { text: data.detail || 'Analysis unavailable. The AI assistant could not respond right now.', sender: 'ai' }]);
       }
     } catch (error) {
-      const fallback = getFallbackResponse(message);
-      setChatMessages(prev => [...prev, { text: fallback, sender: 'ai' }]);
+      setChatMessages(prev => [...prev, { text: 'Analysis unavailable. Could not reach the AI assistant server.', sender: 'ai' }]);
     } finally {
       setIsChatLoading(false);
     }
