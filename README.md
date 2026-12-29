@@ -24,17 +24,15 @@
 
 ---
 
-## 🎯 Core Capabilities
+## Features
 
-| Capability | Engine | Description |
-| :--- | :--- | :--- |
-| **Vision OCR Threat Scanner** | Gemini 2.5 Vision | Inspects WhatsApp conversations, spoofed bank SMS alerts, and malicious payment QR codes for psychological extortion signatures. |
-| **Audio Call Transcript Analyzer** | Speech Transcription | Transcribes uploaded call recordings and analyzes spoken content for urgency, impersonation, and extortion cues. |
-| **3D Interactive Cyber Radar** | HTML5 3D Matrix | Real-time interactive holographic canvas with mobile touch-gesture tilt physics simulating global cyber threat coordinates. |
-| **Evidence Upload Modal** | SHA-256 Memory Staging | Instant popup confirmation with verified vector integrity status and immediate scan execution triggers. |
-| **Role-Based Access Control** | Dual-Role Architecture | Dedicated sign-in pathways for **Enterprise Threat Analysts (User)** and **Security Operations Center Analysts (Admin)**. |
-| **SOC Operations Console** | Telemetry & Case Management | Comprehensive administrative dashboard for tracking system-wide incidents, moderation tables, and risk metrics. |
-| **Interactive Threat Simulation Lab** | Scenario Engine | Educational examples of Digital Arrests, UPI traps, and emergency impersonation calls. |
+- **Screenshot Scanner:** Upload WhatsApp chats, SMS screenshots, or payment QR images to check for common scam signs.
+- **Audio Call Analyzer:** Upload call recordings to get a transcript and check the spoken content for urgency, impersonation, or extortion cues.
+- **Estimated Risk Score & Report:** Shows an AI-estimated risk score, red flags, and practical safety steps (or clearly says analysis is unavailable if the AI service cannot be reached).
+- **Report History:** Users can view and delete their own past scan reports.
+- **Admin Dashboard:** Admins can review and moderate reported cases across the app using server-verified login tokens and roles.
+- **Scam Alerts & Guides:** Includes recent scam alerts, educational articles, and example scenarios (Digital Arrest, fake UPI QR, Telegram job scams, and emergency impersonation calls).
+- **AI Chat Helper:** Floating chat widget for general scam-safety questions.
 
 ---
 
@@ -120,18 +118,6 @@ ScamRadar is fully responsive and optimized for all form factors:
 
 ---
 
-## 🌐 Production Deployment
-
-### Deploy to Vercel (One-Click)
-Deploy directly from your GitHub repository using the pre-configured [`vercel.json`](vercel.json):
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FTumukuntaSrivalli%2FScamRadar-AI_Powered_Scam_Detection-and-Prevention_System)
-
-Or via Vercel CLI:
-```bash
-npx vercel --prod
-```
-
 ---
 
 ## 🚨 Emergency Reporting Helplines
@@ -142,6 +128,3 @@ If you or someone you know has been victimized by financial cyber fraud:
 
 ---
 
-## 📄 License & Intellectual Property
-
-Distributed under the MIT License. Developed for enterprise fraud prevention, cyber threat intelligence, and user empowerment.
