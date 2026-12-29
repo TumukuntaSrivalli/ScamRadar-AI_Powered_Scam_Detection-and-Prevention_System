@@ -11,7 +11,6 @@ fake_users_db = {}
 class UserCreate(BaseModel):
     email: str
     password: str
-    role: str = "user" # Can be 'user' or 'admin'
 
 class UserLogin(BaseModel):
     email: str
@@ -22,10 +21,11 @@ async def register(user: UserCreate):
     if user.email in fake_users_db:
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    # Self-registration is always restricted to standard user role
     fake_users_db[user.email] = {
         "email": user.email,
         "password": get_password_hash(user.password),
-        "role": user.role
+        "role": "user"
     }
     return {"message": "User successfully registered"}
 
