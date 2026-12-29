@@ -68,6 +68,39 @@ export default function ScamRadarApp() {
     localStorage.setItem('scamradar_reports', JSON.stringify(reportsList));
   }, [reportsList]);
 
+  // Sync reports from backend whenever user/admin session is active
+  useEffect(() => {
+    if (!currentUser) return;
+    const token = localStorage.getItem('scamradar_token');
+    if (!token) return;
+
+    const baseUrl = getApiBaseUrl();
+    const url = currentUser.role === 'admin'
+      ? `${baseUrl}/api/reports`
+      : `${baseUrl}/api/reports/${encodeURIComponent(currentUser.email)}`;
+
+    let cancelled = false;
+    fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(async (res) => {
+        if (res.status === 401) {
+          if (!cancelled) handleLogout();
+          return null;
+        }
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.reports)) {
+          setReportsList(data.reports);
+        }
+      })
+      .catch((err) => console.log("Reports sync note:", err));
+
+    return () => { cancelled = true; };
+  }, [currentUser]);
+
   const handleLogout = () => {
     setCurrentUser(null);
     localStorage.removeItem('scamradar_user');
@@ -98,6 +131,14 @@ export default function ScamRadarApp() {
 
   const handleDeleteReport = (reportId) => {
     setReportsList(prev => prev.filter(r => r.id !== reportId));
+    const token = localStorage.getItem('scamradar_token');
+    if (token) {
+      const baseUrl = getApiBaseUrl();
+      fetch(`${baseUrl}/api/reports/${encodeURIComponent(reportId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(err => console.log("Report DB delete note:", err));
+    }
   };
 
   // Scam Analysis Execution
