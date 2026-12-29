@@ -94,18 +94,18 @@ export default function HomeHero({ onOpenAuth, onExploreSimulator }) {
       advice: 'Legitimate corporate employers never demand upfront registration or task deposits.'
     },
     voice_clone: {
-      title: 'AI Voice Clone Family Emergency',
-      badge: 'AI DEEPFAKE • 97% RISK',
+      title: 'Emergency Impersonation Call Scam (Example)',
+      badge: 'IMPERSONATION • EXAMPLE',
       type: 'Audio Recording',
       icon: 'fa-microphone-lines',
       color: 'text-purple-400',
-      description: 'Generative AI voice models synthesize a child or parent’s exact vocal timbre, claiming an urgent hospital or car accident emergency.',
+      description: 'Fraudsters call posing as a relative or officer in distress, claiming an urgent hospital or accident emergency to pressure an immediate transfer.',
       indicators: [
         'Extreme emotional panic & urgency to bypass logic',
         'Refusal to let victim speak to surrounding witnesses',
         'Request for instant money transfer to stranger’s UPI/wallet'
       ],
-      verdict: 'SYNTHETIC AUDIO IMPERSONATION',
+      verdict: 'EMERGENCY IMPERSONATION PATTERN',
       score: 97,
       advice: 'Hang up and dial the family member directly on their known regular phone number. Establish a family secret safe-word.'
     }
@@ -132,7 +132,7 @@ export default function HomeHero({ onOpenAuth, onExploreSimulator }) {
           </h1>
 
           <p className="text-gray-300 text-sm sm:text-base leading-relaxed max-w-xl">
-            ScamRadar combines <strong>Gemini 2.5 Multimodal Vision</strong> and <strong>Speech-to-Text Neural Inspection</strong> to detect digital arrest extortion, fake UPI payment QR codes, Telegram job frauds, and deepfake voice scams in seconds.
+            ScamRadar uses <strong>multimodal vision</strong> and <strong>speech transcription</strong> to help flag suspicious digital arrest messages, fake UPI payment QR codes, Telegram job scams, and high-pressure impersonation calls.
           </p>
 
           {/* Call to Actions */}
@@ -228,15 +228,15 @@ export default function HomeHero({ onOpenAuth, onExploreSimulator }) {
             </div>
           </TiltCard>
 
-          {/* Card 2: Deepfake Voice Analyzer */}
+          {/* Card 2: Audio Call Analyzer */}
           <TiltCard className="bg-panelbg/90 border border-gray-800/90 rounded-2xl p-6 shadow-xl hover:border-accent/60 flex flex-col justify-between group">
             <div>
               <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 text-xl mb-4 group-hover:scale-110 transition-transform">
                 <i className="fa-solid fa-microphone-lines"></i>
               </div>
-              <h3 className="text-lg font-bold text-white mb-2">Audio Call & Deepfake Analyzer</h3>
+              <h3 className="text-lg font-bold text-white mb-2">Audio Call Transcript Analyzer</h3>
               <p className="text-xs text-gray-400 leading-relaxed">
-                Transcribes voice recordings, flags extortion urgency triggers, and detects synthetic generative audio patterns used in family emergency scams.
+                Transcribes uploaded call recordings and evaluates spoken content for urgency, impersonation, and extortion cues.
               </p>
             </div>
             <div className="mt-5 pt-3 border-t border-gray-800/80 text-[11px] text-purple-400 font-mono flex items-center justify-between">
