@@ -100,7 +100,7 @@ export default function MyReports({ reportsList, currentUser, onDeleteReport }) 
                 </h3>
 
                 <p className="text-xs text-gray-400 mb-2">
-                  <strong>Category:</strong> {report.category} | <strong>Confidence:</strong> {report.confidenceScore}%
+                  <strong>Category:</strong> {report.category} | <strong>Est. Risk:</strong> {typeof report.confidenceScore === 'number' ? `${report.confidenceScore}%` : 'N/A'}
                 </p>
 
                 {report.transcript && (
@@ -164,7 +164,7 @@ export default function MyReports({ reportsList, currentUser, onDeleteReport }) 
                   Verdict: {selectedReportModal.isScam ? 'Scam Threat Confirmed' : 'Safe File'}
                 </h3>
                 <p className="text-xs mt-1 text-gray-300">
-                  Confidence Score: <strong>{selectedReportModal.confidenceScore}%</strong> | Category: <strong>{selectedReportModal.category}</strong>
+                  Estimated Risk Score: <strong>{typeof selectedReportModal.confidenceScore === 'number' ? `${selectedReportModal.confidenceScore}%` : 'N/A'}</strong> | Category: <strong>{selectedReportModal.category}</strong>
                 </p>
               </div>
 
