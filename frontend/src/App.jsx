@@ -13,18 +13,13 @@ import ArticleModal from './components/ArticleModal';
 import ChatWidget from './components/ChatWidget';
 import { getApiBaseUrl } from './apiConfig';
 
-import defaultUsers from './data/registered_users.json';
 import defaultReports from './data/initial_reports.json';
 
 export default function ScamRadarApp() {
-  // Session & Registered Users State
+  // Session State
   const [currentUser, setCurrentUser] = useState(null);
   const [activeView, setActiveView] = useState('home'); // 'home' or 'scanner'
   const [authRolePreset, setAuthRolePreset] = useState('user'); // 'user' or 'admin'
-  const [usersList, setUsersList] = useState(() => {
-    const saved = localStorage.getItem('scamradar_registered_users');
-    return saved ? JSON.parse(saved) : defaultUsers;
-  });
 
   // Reports History State
   const [reportsList, setReportsList] = useState(() => {
@@ -50,11 +45,17 @@ export default function ScamRadarApp() {
 
   // Initialize session & track cursor position
   useEffect(() => {
+    // Clean up any legacy plaintext password store from older builds
+    localStorage.removeItem('scamradar_registered_users');
+
     const savedUser = localStorage.getItem('scamradar_user');
-    if (savedUser) {
+    const savedToken = localStorage.getItem('scamradar_token');
+    if (savedUser && savedToken) {
       const parsed = JSON.parse(savedUser);
       setCurrentUser(parsed);
       setActiveView(parsed.role === 'admin' ? 'admin' : 'scanner');
+    } else if (savedUser && !savedToken) {
+      localStorage.removeItem('scamradar_user');
     }
 
     const handleMouseMove = (e) => setCursorPos({ x: e.clientX, y: e.clientY });
@@ -70,6 +71,7 @@ export default function ScamRadarApp() {
   const handleLogout = () => {
     setCurrentUser(null);
     localStorage.removeItem('scamradar_user');
+    localStorage.removeItem('scamradar_token');
     setAnalysisStatus('idle');
     setSelectedFile(null);
     setSelectedFileType(null);
@@ -142,13 +144,13 @@ export default function ScamRadarApp() {
       // Create new Report entry for History & Admin tracking
       const newReport = {
         id: `REP-${Math.floor(1000 + Math.random() * 9000)}`,
-        userEmail: currentUser?.email || 'user@enterprise.com',
+        userEmail: currentUser?.email || 'unknown',
         fileName: selectedFile.name,
         fileType: selectedFileType,
         date: new Date().toLocaleString(),
-        isScam: data.analysis?.is_scam ?? true,
-        confidenceScore: data.analysis?.confidence_score ?? 92,
-        category: data.analysis?.category ?? (selectedFileType === 'image' ? 'WhatsApp Phishing' : 'Voice Scam'),
+        isScam: Boolean(data.analysis?.is_scam),
+        confidenceScore: typeof data.analysis?.confidence_score === 'number' ? data.analysis.confidence_score : null,
+        category: data.analysis?.category ?? 'Unclassified',
         explanation: data.analysis?.explanation || null,
         redFlags: data.analysis?.red_flags || [],
         transcript: data.transcript || null,
@@ -157,10 +159,15 @@ export default function ScamRadarApp() {
 
       setReportsList(prev => [newReport, ...prev]);
 
-      // Save to backend DB without altering backend contract
+      // Save to backend DB with auth token
+      const token = localStorage.getItem('scamradar_token');
+      const saveHeaders = { 'Content-Type': 'application/json' };
+      if (token) {
+        saveHeaders['Authorization'] = `Bearer ${token}`;
+      }
       fetch(`${baseUrl}/api/reports/save`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: saveHeaders,
         body: JSON.stringify({
           id: newReport.id,
           user_email: newReport.userEmail,
@@ -280,8 +287,6 @@ export default function ScamRadarApp() {
           setCurrentUser(u);
           setActiveView(u.role === 'admin' ? 'admin' : 'scanner');
         }}
-        usersList={usersList}
-        setUsersList={setUsersList}
         initialRole={authRolePreset}
       />
 
