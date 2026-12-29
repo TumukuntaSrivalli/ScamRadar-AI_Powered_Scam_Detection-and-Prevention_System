@@ -29,9 +29,9 @@ export default function AnalysisReport({
         {analysisStatus === 'error' && (
           <div className="border-l-4 border-danger p-4 bg-danger/10 rounded-r-lg">
             <h3 className="text-danger font-bold text-sm flex items-center gap-2">
-              <i className="fa-solid fa-circle-xmark"></i> Analysis Request Failed
+              <i className="fa-solid fa-circle-xmark"></i> Analysis Unavailable
             </h3>
-            <p className="mt-1 text-gray-300 text-xs">{analysisError || "Could not connect to ScamRadar backend API."}</p>
+            <p className="mt-1 text-gray-300 text-xs">{analysisError || "Analysis unavailable. Could not connect to ScamRadar backend API."}</p>
 
             {/* Quick Live Backend Connector */}
             <div className="mt-3 p-3 bg-panelbg/90 border border-gray-700/80 rounded-lg">
@@ -88,8 +88,16 @@ export default function AnalysisReport({
 
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-300 border-t border-gray-800/80 pt-3">
               <div>
-                <p><strong>Confidence Score:</strong> <span className="text-white font-mono font-bold text-sm">{analysisResult.analysis?.confidence_score ?? 90}%</span></p>
-                <p className="mt-1"><strong>Threat Category:</strong> <span className="text-accent font-semibold">{analysisResult.analysis?.category ?? 'Fraud Pattern'}</span></p>
+                <p>
+                  <strong>Estimated Risk Score:</strong>{' '}
+                  <span className="text-white font-mono font-bold text-sm">
+                    {typeof analysisResult.analysis?.confidence_score === 'number'
+                      ? `${analysisResult.analysis.confidence_score}%`
+                      : 'N/A'}
+                  </span>{' '}
+                  <span className="text-[11px] text-gray-400">(AI estimate — not a guarantee)</span>
+                </p>
+                <p className="mt-1"><strong>Threat Category:</strong> <span className="text-accent font-semibold">{analysisResult.analysis?.category ?? 'Unclassified'}</span></p>
               </div>
 
               {analysisResult.transcript && (
