@@ -120,7 +120,7 @@ export default function AdminDashboard({ currentUser, reportsList, onDeleteRepor
                 <th className="px-6 py-4">File Name</th>
                 <th className="px-6 py-4">Verdict</th>
                 <th className="px-6 py-4">Category</th>
-                <th className="px-6 py-4">Confidence</th>
+                <th className="px-6 py-4">Est. Risk</th>
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -146,7 +146,7 @@ export default function AdminDashboard({ currentUser, reportsList, onDeleteRepor
                       </span>
                     </td>
                     <td className="px-6 py-4 text-gray-300">{report.category}</td>
-                    <td className="px-6 py-4 font-mono font-bold text-white">{report.confidenceScore}%</td>
+                    <td className="px-6 py-4 font-mono font-bold text-white">{typeof report.confidenceScore === 'number' ? `${report.confidenceScore}%` : 'N/A'}</td>
                     <td className="px-6 py-4 text-right">
                       <button 
                         onClick={() => onDeleteReport(report.id)} 
