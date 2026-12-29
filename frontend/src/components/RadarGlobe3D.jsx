@@ -42,7 +42,7 @@ export default function RadarGlobe3D() {
     // Threat Hotspots on Globe
     const threatBlips = [
       { theta: 0.8, phi: 1.2, label: 'UPI Fraud [94%]', color: '#EF4444' },
-      { theta: 1.6, phi: 3.4, label: 'Voice Clone [97%]', color: '#F59E0B' },
+      { theta: 1.6, phi: 3.4, label: 'Vishing Call', color: '#F59E0B' },
       { theta: 2.2, phi: 5.1, label: 'Digital Arrest [98%]', color: '#EC4899' },
       { theta: 1.1, phi: 4.5, label: 'WhatsApp Phish [91%]', color: '#10B981' }
     ];
