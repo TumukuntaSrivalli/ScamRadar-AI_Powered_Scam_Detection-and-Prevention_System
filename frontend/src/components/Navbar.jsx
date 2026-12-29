@@ -113,7 +113,7 @@ export default function Navbar({
           
           {/* Auth Action Button (Desktop) */}
           <button 
-            onClick={currentUser ? handleLogout : () => setAuthModalOpen(true)} 
+            onClick={currentUser ? handleLogout : () => setAuthModalOpen('user')} 
             className={`hidden sm:flex px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-lg cursor-pointer items-center gap-2 ${
               currentUser
                 ? 'bg-panelcard hover:bg-gray-800 text-gray-300 border border-gray-700'
@@ -215,7 +215,7 @@ export default function Navbar({
 
           <div className="pt-2 border-t border-gray-800/60">
             <button
-              onClick={() => closeMenuAndRun(currentUser ? handleLogout : () => setAuthModalOpen(true))}
+              onClick={() => closeMenuAndRun(currentUser ? handleLogout : () => setAuthModalOpen('user'))}
               className={`w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2 ${
                 currentUser
                   ? 'bg-panelcard hover:bg-gray-800 text-gray-300 border border-gray-700'
