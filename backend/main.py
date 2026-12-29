@@ -14,7 +14,7 @@ from typing import Optional, List
 from openai import OpenAI
 from dotenv import load_dotenv
 
-from database import init_db, register_user, login_user, save_report, get_reports_by_user, get_all_reports
+from database import init_db, register_user, login_user, save_report, get_reports_by_user, get_all_reports, get_report_owner, delete_report
 
 load_dotenv()
 
@@ -576,6 +576,17 @@ def get_user_reports_endpoint(user_email: str, current_user: dict = Depends(get_
         raise HTTPException(status_code=403, detail="Not authorized to view another user's reports.")
     reports = get_reports_by_user(user_email)
     return {"status": "success", "reports": reports}
+
+@app.delete("/api/reports/{report_id}")
+def delete_report_endpoint(report_id: str, current_user: dict = Depends(get_current_user)):
+    owner = get_report_owner(report_id)
+    if not owner:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    requester_email = (current_user.get("sub") or "").lower()
+    if requester_email != owner.lower() and current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized to delete this report.")
+    delete_report(report_id)
+    return {"status": "success", "message": "Report deleted"}
 
 # SPA fallback for all frontend client routes
 @app.get("/{full_path:path}")
