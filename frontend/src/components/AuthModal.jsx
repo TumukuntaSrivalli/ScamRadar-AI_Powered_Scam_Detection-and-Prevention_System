@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../apiConfig';
 
 const isValidEmail = (email) => {
@@ -24,6 +24,15 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, initialRole
   const [authName, setAuthName] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedRole(initialRole === 'admin' ? 'admin' : 'user');
+      setIsLoginMode(true);
+      setErrorMessage('');
+      setSuccessMessage('');
+    }
+  }, [isOpen, initialRole]);
 
   if (!isOpen) return null;
 
