@@ -16,7 +16,7 @@ const validatePassword = (password) => {
   return null;
 };
 
-export default function AuthModal({ isOpen, onClose, setCurrentUser, usersList, setUsersList, initialRole = 'user' }) {
+export default function AuthModal({ isOpen, onClose, setCurrentUser, initialRole = 'user' }) {
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [selectedRole, setSelectedRole] = useState(initialRole || 'user'); // 'user' or 'admin'
   const [authEmail, setAuthEmail] = useState('');
@@ -40,19 +40,6 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, usersList, 
     setSelectedRole(role);
     setErrorMessage('');
     setSuccessMessage('');
-  };
-
-  const applyDemoCredentials = (role) => {
-    if (role === 'admin') {
-      setAuthEmail('admin@scamradar.com');
-      setAuthPassword('admin123');
-      setSelectedRole('admin');
-    } else {
-      setAuthEmail('user@enterprise.com');
-      setAuthPassword('user123');
-      setSelectedRole('user');
-    }
-    setErrorMessage('');
   };
 
   const handleSubmit = async (e) => {
@@ -80,38 +67,7 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, usersList, 
     }
 
     if (isLoginMode) {
-      // 1. If System Admin tab is selected
-      if (selectedRole === 'admin') {
-        if (cleanEmail !== 'admin@scamradar.com') {
-          setErrorMessage('Access Denied: Only the designated System Administrator (admin@scamradar.com) can access the Admin Portal.');
-          return;
-        }
-        if (cleanPassword !== 'admin123') {
-          setErrorMessage('Invalid administrator password. Access denied.');
-          return;
-        }
-        const adminObj = { email: 'admin@scamradar.com', name: 'System Administrator', role: 'admin' };
-        setCurrentUser(adminObj);
-        localStorage.setItem('scamradar_user', JSON.stringify(adminObj));
-        onClose();
-        return;
-      }
-
-      // 2. If user enters admin credentials on the regular tab
-      if (cleanEmail === 'admin@scamradar.com') {
-        if (cleanPassword === 'admin123') {
-          const adminObj = { email: 'admin@scamradar.com', name: 'System Administrator', role: 'admin' };
-          setCurrentUser(adminObj);
-          localStorage.setItem('scamradar_user', JSON.stringify(adminObj));
-          onClose();
-          return;
-        } else {
-          setErrorMessage('Invalid administrator password.');
-          return;
-        }
-      }
-
-      // 3. Regular User Login via Backend
+      // Authenticate exclusively via server (roles and passwords are checked server-side only)
       try {
         const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
           method: 'POST',
@@ -123,61 +79,40 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, usersList, 
         try {
           data = textData ? JSON.parse(textData) : {};
         } catch (pe) {
-          // Fallback to local parsing
+          throw new Error('Unable to reach authentication server. Please try again.');
         }
 
         if (!res.ok) {
           throw new Error(data.detail || 'Invalid email or password.');
         }
 
-        // All non-admin accounts strictly get role: 'user'
+        if (!data.user || !data.access_token) {
+          throw new Error('Invalid response from authentication server.');
+        }
+
+        const serverRole = data.user.role === 'admin' ? 'admin' : 'user';
+        if (selectedRole === 'admin' && serverRole !== 'admin') {
+          setErrorMessage('Access Denied: This account does not have administrator privileges.');
+          return;
+        }
+
         const userObj = {
-          email: cleanEmail,
-          name: data.user?.name || 'Enterprise User',
-          role: 'user'
+          email: data.user.email,
+          name: data.user.name || 'ScamRadar User',
+          role: serverRole
         };
 
-        setCurrentUser(userObj);
+        localStorage.setItem('scamradar_token', data.access_token);
         localStorage.setItem('scamradar_user', JSON.stringify(userObj));
+        setCurrentUser(userObj);
         onClose();
       } catch (err) {
-        // Fallback login check against registered users array in localStorage
-        const existingUser = usersList.find(u => u.email.toLowerCase() === cleanEmail);
-        if (!existingUser) {
-          if (cleanEmail === 'user@enterprise.com' && cleanPassword === 'user123') {
-            const userObj = { email: cleanEmail, name: 'Enterprise User', role: 'user' };
-            setCurrentUser(userObj);
-            localStorage.setItem('scamradar_user', JSON.stringify(userObj));
-            onClose();
-            return;
-          }
-          setErrorMessage('User not found. Please verify your email or register a new account.');
-          return;
-        }
-
-        if (existingUser.password !== cleanPassword) {
-          setErrorMessage('Invalid credentials. The password you entered is incorrect.');
-          return;
-        }
-
-        const userObj = { 
-          email: existingUser.email, 
-          name: existingUser.name || 'User', 
-          role: 'user' 
-        };
-        setCurrentUser(userObj);
-        localStorage.setItem('scamradar_user', JSON.stringify(userObj));
-        onClose();
+        setErrorMessage(err.message || 'Authentication failed. Please try again.');
       }
     } else {
-      // Registration Logic - strictly regular User accounts only
+      // Registration Logic - strictly regular User accounts via server
       if (!cleanName) {
         setErrorMessage('Please enter your full name.');
-        return;
-      }
-
-      if (cleanEmail === 'admin@scamradar.com') {
-        setErrorMessage('The email admin@scamradar.com is reserved. Administrator accounts cannot be registered publicly.');
         return;
       }
 
@@ -192,53 +127,29 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, usersList, 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
-            name: cleanName || 'ScamRadar User', 
+            name: cleanName, 
             email: cleanEmail, 
-            password: cleanPassword, 
-            role: 'user' 
+            password: cleanPassword
           })
         });
         const textData = await res.text();
-        const data = textData ? JSON.parse(textData) : {};
+        let data = {};
+        try {
+          data = textData ? JSON.parse(textData) : {};
+        } catch (pe) {
+          throw new Error('Unable to reach registration server. Please try again.');
+        }
 
         if (!res.ok) {
           throw new Error(data.detail || 'Registration failed. Email may already exist.');
         }
-
-        const newUser = { 
-          email: cleanEmail, 
-          password: cleanPassword, 
-          name: cleanName || 'ScamRadar User', 
-          role: 'user' 
-        };
-        const updatedList = [...usersList.filter(u => u.email.toLowerCase() !== cleanEmail), newUser];
-        setUsersList(updatedList);
-        localStorage.setItem('scamradar_registered_users', JSON.stringify(updatedList));
 
         setSuccessMessage('Account created successfully! You can now sign in.');
         setIsLoginMode(true);
         setSelectedRole('user');
         setAuthPassword('');
       } catch (err) {
-        const emailExists = usersList.some(u => u.email.toLowerCase() === cleanEmail);
-        if (emailExists) {
-          setErrorMessage('This email address is already registered in our system.');
-          return;
-        }
-        const newUser = { 
-          email: cleanEmail, 
-          password: cleanPassword, 
-          name: cleanName || 'ScamRadar User', 
-          role: 'user' 
-        };
-        const updatedList = [...usersList.filter(u => u.email.toLowerCase() !== cleanEmail), newUser];
-        setUsersList(updatedList);
-        localStorage.setItem('scamradar_registered_users', JSON.stringify(updatedList));
-
-        setSuccessMessage('Account registered successfully! You can now sign in.');
-        setIsLoginMode(true);
-        setSelectedRole('user');
-        setAuthPassword('');
+        setErrorMessage(err.message || 'Registration failed. Please try again.');
       }
     }
   };
@@ -360,7 +271,7 @@ export default function AuthModal({ isOpen, onClose, setCurrentUser, usersList, 
               required 
               value={authEmail} 
               onChange={e => setAuthEmail(e.target.value)} 
-              placeholder={isLoginMode && selectedRole === 'admin' ? "admin@scamradar.com" : "user@enterprise.com"} 
+              placeholder="you@example.com" 
               className="w-full bg-darkbg border border-gray-700/80 rounded-xl px-4 py-2.5 text-xs text-gray-200 focus:outline-none focus:border-accent transition" 
             />
           </div>
